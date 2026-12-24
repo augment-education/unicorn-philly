@@ -675,17 +675,50 @@ async function playSong(st,p){
   setTimeout(()=>spans.forEach(s=>s.classList.remove('on')),t*1000+300);
 }
 
-/* ---------- read aloud ---------- */
-const TTS={ok:'speechSynthesis' in window,on:false,voice:null};
+/* ---------- read aloud: the recorded narrator (audio/pageN.mp3), with the device voice as a backup ---------- */
+const TTS={ok:true,sys:'speechSynthesis' in window,on:false,voice:null};
 const SAY={'Schuylkill':'Skoo-kill'};
-function pickVoice(){if(!TTS.ok)return null;const vs=speechSynthesis.getVoices();for(const n of['Samantha','Google US English','Microsoft Aria','Microsoft Jenny','Ava','Allison','Karen','Moira','Tessa','Zira']){const v=vs.find(v=>v.name.includes(n)&&/^en/i.test(v.lang));if(v)return v}return vs.find(v=>/^en[-_]US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}
-if(TTS.ok){TTS.voice=pickVoice();speechSynthesis.addEventListener?.('voiceschanged',()=>{TTS.voice=pickVoice()})}
+// when each word starts in its page's recording (seconds), one entry per highlighted word
+const NARR={tok:null,t:{"1":[0.03,0.11,0.47,0.79,1.01,1.22,1.27,1.76,2.02,2.93,3.03,3.61,3.99,4.32,4.41,4.6,4.74,4.88],"2":[0.04,0.19,0.52,0.6,1.69,2.47,2.65,3.96,4.53,4.67,5.46,5.79,5.94,6.16,6.48],"3":[0.01,0.33,0.73,0.95,1.09,1.52,2.34,2.47,3.02,3.4,3.51,3.82,4.81,4.93,5.18,5.27,5.45,6.18,6.29,6.35,6.9,7.02,7.23,7.31,8.39,8.7,8.99,9.69,10.44,10.79,11.11],"4":[0.03,0.71,0.83,1.01,1.15,1.45,1.87,2.02,2.08,2.48,2.58,2.66,3.59,3.71,4.18,4.52,4.8,5.26,5.44,5.52,6.02,6.29],"5":[0.03,0.18,0.4,0.51,0.87,1.0,1.09,1.84,2.58,3.09,3.61,4.64,5.4,5.57,5.79,6.35],"6":[0.03,0.25,0.36,0.95,1.08,1.17,1.67,1.79,2.67,2.79,3.08,3.2,3.29,4.06,4.2,4.44,4.84],"7":[0.02,0.13,0.49,0.59,0.89,1.3,1.4,1.67,1.85,2.85,3.45,4.18,4.81,5.76,6.14,6.25,6.43],"8":[0.01,0.53,0.75,0.89,0.99,1.43,1.8,1.94,2.16,2.82,3.65,3.93,4.2,4.26,4.52,5.45,5.9,6.27,6.35,6.52],"9":[0.08,0.25,0.35,0.69,1.5,1.68,1.98,2.07,2.24,2.69,2.9,3.86,3.9,4.54,5.22,5.89,6.11,6.25,6.46,6.81,6.91,7.03],"10":[0.03,0.32,0.93,1.0,1.36,1.78,1.93,2.26,2.61,2.73,3.86,4.35,4.41,4.77,5.28,5.48,5.81,6.42,6.52]},a:null,cur:0,gen:0,raf:0,bad:false,unlocked:false};
+const clipOf=i=>`audio/page${i}.mp3`;
+function narrator(){if(!NARR.a){const a=new Audio();a.preload='auto';a.setAttribute('playsinline','');NARR.a=a}return NARR.a}
+// iPad/iPhone only let a page play sound after a tap, so the first tap that turns reading on primes the player
+function unlockNarr(){if(NARR.unlocked||NARR.bad)return;NARR.unlocked=true;const a=narrator();if(!a.paused)return;const tok=NARR.tok={};a.muted=true;a.src=clipOf(1);NARR.cur=1;const done=()=>{if(NARR.tok===tok){NARR.tok=null;a.pause();a.muted=false}};try{const p=a.play();p?p.then(done,done):done()}catch(e){done()}}
+function pickVoice(){if(!TTS.sys)return null;const vs=speechSynthesis.getVoices();for(const n of['Samantha','Google US English','Microsoft Aria','Microsoft Jenny','Ava','Allison','Karen','Moira','Tessa','Zira']){const v=vs.find(v=>v.name.includes(n)&&/^en/i.test(v.lang));if(v)return v}return vs.find(v=>/^en[-_]US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}
+if(TTS.sys){TTS.voice=pickVoice();speechSynthesis.addEventListener?.('voiceschanged',()=>{TTS.voice=pickVoice()})}
 const storyShown=()=>[A,B].map(s=>s.querySelector(':scope>.page.story')).find(Boolean);
-function stopSpeech(){if(!TTS.ok)return;try{speechSynthesis.cancel()}catch(e){}document.querySelectorAll('.w.on').forEach(w=>w.classList.remove('on'));document.querySelectorAll('.tb.reading').forEach(b=>b.classList.remove('reading'))}
+function stopSpeech(){
+  NARR.gen++;cancelAnimationFrame(NARR.raf);
+  if(NARR.a&&!NARR.a.paused)try{NARR.a.pause()}catch(e){}
+  if(TTS.sys)try{speechSynthesis.cancel()}catch(e){}
+  document.querySelectorAll('.w.on').forEach(w=>w.classList.remove('on'));document.querySelectorAll('.tb.reading').forEach(b=>b.classList.remove('reading'));
+}
 function speak(){
-  if(!TTS.ok)return;stopSpeech();
+  stopSpeech();
   const pg=storyShown();if(!pg)return;const tb=pg.querySelector('.tb');
-  const spans=[...tb.querySelectorAll('.w')];let txt='';const starts=[];
+  const spans=[...tb.querySelectorAll('.w')],n=(+pg.dataset.j-1)/2+1,ts=NARR.t[n];
+  if(NARR.bad||!ts||ts.length!==spans.length)return speakSys(tb,spans);
+  const a=narrator(),gen=++NARR.gen;NARR.tok=null;
+  const done=()=>{if(gen!==NARR.gen)return;cancelAnimationFrame(NARR.raf);setTimeout(()=>{if(gen===NARR.gen){spans.forEach(s=>s.classList.remove('on'));tb.classList.remove('reading')}},350)};
+  a.onended=done;
+  a.onerror=()=>{if(gen!==NARR.gen)return;NARR.bad=true;speakSys(tb,spans)};
+  a.muted=false;
+  if(NARR.cur!==n){a.src=clipOf(n);NARR.cur=n}else try{a.currentTime=0}catch(e){}
+  tb.classList.add('reading');
+  let last=-1;
+  const tick=()=>{if(gen!==NARR.gen)return;const t=a.currentTime+.06;let j=Math.max(last,0);while(j+1<ts.length&&ts[j+1]<=t)j++;if(t<ts[0])j=-1;if(j!==last){spans[last]&&spans[last].classList.remove('on');spans[j]&&spans[j].classList.add('on');last=j}NARR.raf=requestAnimationFrame(tick)};
+  let p;try{p=a.play()}catch(e){p=Promise.reject(e)}
+  Promise.resolve(p).then(()=>{if(gen===NARR.gen)NARR.raf=requestAnimationFrame(tick)},err=>{
+    if(gen!==NARR.gen)return;
+    if(err&&err.name==='NotAllowedError'){tb.classList.remove('reading');return}  // the browser wants a tap first; tapping the words starts it
+    if(err&&err.name==='AbortError')return;
+    NARR.bad=true;speakSys(tb,spans);
+  });
+}
+// backup: the device's own voice (used only if a recording can't be played)
+function speakSys(tb,spans){
+  if(!TTS.sys){tb.classList.remove('reading');return}
+  let txt='';const starts=[];
   spans.forEach(s=>{starts.push(txt.length);txt+=(SAY[s.textContent]||s.textContent)+' '});
   const map=[];let k=0;for(let i=0;i<txt.length;i++){map[k]=i;if(!/[()]/.test(txt[i]))k++}
   const u=new SpeechSynthesisUtterance(txt.replace(/[()]/g,''));
@@ -864,14 +897,13 @@ $('#next').onclick=()=>{ac();pg===0?start(false):turn(1)};
 $('#prev').onclick=()=>turn(-1);
 $('#home').onclick=()=>{ac();if(pg!==0)goTo(0)};
 function setRead(on){TTS.on=on;$('#readT').setAttribute('aria-pressed',on?'true':'false');if(!on)stopSpeech()}
-$('#readT').hidden=!TTS.ok;$('#go1').hidden=!TTS.ok;
-$('#readT').onclick=()=>{setRead(!TTS.on);if(TTS.on&&storyShown())speak()};
+$('#readT').onclick=()=>{setRead(!TTS.on);if(TTS.on){if(storyShown())speak();else unlockNarr()}};
 $('#sndT').onclick=()=>{SND.on=!SND.on;$('#sndT').setAttribute('aria-pressed',SND.on?'true':'false');if(SND.on){ac();sfx.chime()}};
 $('#fsT').hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 $('#fsT').onclick=()=>{try{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const r=(root.requestFullscreen||root.webkitRequestFullscreen);r&&Promise.resolve(r.call(root)).catch(()=>{})}}catch(e){}};
 function start(read){
   ac();
-  if(read){setRead(true);try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+  if(read){setRead(true);unlockNarr()}
   try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}
   if(pg===0)turn(1);
 }
