@@ -44,10 +44,11 @@ button:focus-visible,[data-tap]:focus-visible{outline:4px solid #ffe27a;outline-
 .nav:disabled{opacity:.35;cursor:default}
 .nav.hint{animation:nudge 1.6s ease-in-out infinite}
 @keyframes nudge{0%,60%,100%{transform:translateX(0)}70%{transform:translateX(6px) scale(1.08)}85%{transform:translateX(-2px)}}
-.dots{display:flex;flex-wrap:nowrap;justify-content:center;max-width:calc(100vw - 170px)}
-@media (max-width:460px){.dots button{width:min(22px,calc((100vw - 180px)/10))}.dots button::before{width:9px;height:9px}}
-.dots button{width:24px;height:30px;border:0;background:none;padding:0;display:grid;place-items:center}
-.dots button::before{content:"";width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.65);border:2px solid #fff;box-shadow:0 1px 3px rgba(90,30,110,.3);transition:transform .2s,background .2s}
+.dots{display:flex;flex-wrap:nowrap;justify-content:center;gap:5px;max-width:calc(100vw - 170px)}
+.dots button{width:30px;height:auto;aspect-ratio:1;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.72);color:#8a3aa0;padding:0;display:grid;place-items:center;font:700 14px/1 Fredoka,sans-serif;box-shadow:0 2px 5px rgba(90,30,110,.25);transition:transform .2s,background .2s,color .2s}
+.dots button[aria-current=true]{background:var(--pink);color:#fff;transform:scale(1.15)}
+@media (max-width:560px){.dots{gap:2px}.dots button{width:min(26px,calc((100vw - 176px)/10 - 2px));font-size:11px;border-width:1.5px}}
+.dots button::before{display:none;content:"";width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.65);border:2px solid #fff;box-shadow:0 1px 3px rgba(90,30,110,.3);transition:transform .2s,background .2s}
 .dots button[aria-current=true]::before{background:var(--pink);transform:scale(1.35)}
 .start{display:none;gap:12px}
 .isclosed .start{display:flex}
@@ -306,6 +307,22 @@ button:focus-visible,[data-tap]:focus-visible{outline:4px solid #ffe27a;outline-
 .pl.r{left:105%;top:30%}
 .endR .sb{min-height:44px;font-size:max(15px,calc(var(--pw)*.034));padding:0 1.1em}
 
+/* corner page-curls: tap to turn */
+.curl{position:absolute;bottom:0;z-index:45;width:clamp(48px,calc(var(--pw)*.1),78px);aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;transform:translateZ(3px);transition:opacity .25s}
+.curl svg{display:block;width:100%;height:100%;overflow:visible;transform-origin:100% 100%;animation:peel 4s ease-in-out 2s infinite;filter:drop-shadow(-2px -2px 3px rgba(40,5,60,.35))}
+.curl.next{right:0}
+.curl.prev{left:0}
+.curl.prev svg{transform:scaleX(-1);transform-origin:0 100%;animation-name:peelL}
+.curl:hover svg,.curl:focus-visible svg{animation:none;transform:scale(1.25)}
+.curl.prev:hover svg,.curl.prev:focus-visible svg{transform:scaleX(-1) scale(1.25)}
+@keyframes peel{0%,70%,100%{transform:scale(1)}80%{transform:scale(1.32)}90%{transform:scale(1.08)}}
+@keyframes peelL{0%,70%,100%{transform:scaleX(-1) scale(1)}80%{transform:scaleX(-1) scale(1.32)}90%{transform:scaleX(-1) scale(1.08)}}
+.busy .curl,.isclosed .curl{opacity:0;pointer-events:none}
+/* page numbers */
+.pno{position:absolute;top:2.4%;z-index:55;min-width:max(28px,calc(var(--pw)*.055));aspect-ratio:1;border-radius:50%;background:#fff;color:#8a3aa0;display:grid;place-items:center;font:700 max(13px,calc(var(--pw)*.03))/1 Fredoka,sans-serif;box-shadow:0 2px 5px rgba(40,5,60,.35);pointer-events:none}
+.A .pno,.leaf .pno{left:2.4%}
+.B .pno{right:2.4%}
+
 /* cover */
 .page.cover{background:#f6c6ea var(--cbg) center/cover}
 .titlecard{background:rgba(255,196,228,.82);border-radius:calc(var(--sw)*.02);padding:calc(var(--sw)*.025) calc(var(--sw)*.03);text-align:center;box-shadow:0 0 0 calc(var(--sw)*.008) #fff,0 var(--sd) calc(var(--sd)*2.4) rgba(80,10,90,.35);line-height:1}
@@ -342,6 +359,8 @@ button:focus-visible,[data-tap]:focus-visible{outline:4px solid #ffe27a;outline-
     <div class="board bA"></div><div class="board bB"></div>
     <div class="slot A" id="A"></div>
     <div class="slot B" id="B"></div>
+    <button class="curl prev" id="curlP" aria-label="Turn back a page"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="cgP" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dccbe8"/></linearGradient></defs><path d="M64 12 64 64 12 64Z" fill="#4b2a5a"/><path d="M64 12C46 15 28 15 15 15 15 28 15 46 12 64Z" fill="url(#cgP)"/><path d="M40 33 30 40 40 47" fill="none" stroke="#ff5fa2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-45 35 40) translate(4 -6)"/></svg></button>
+    <button class="curl next" id="curlN" aria-label="Turn the page"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="cgN" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dccbe8"/></linearGradient></defs><path d="M64 12 64 64 12 64Z" fill="#4b2a5a"/><path d="M64 12C46 15 28 15 15 15 15 28 15 46 12 64Z" fill="url(#cgN)"/><path d="M30 33 40 40 30 47" fill="none" stroke="#ff5fa2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-45 35 40) translate(-2 -8)"/></svg></button>
   </div>
 </main>
 
@@ -504,7 +523,7 @@ function coverPage(){
 function storyPage(i){
   const s=SCENES[i];W_I=0;
   const card=P(`<div class="frame"><img src="assets/ill-${s.id}.webp" alt="Illustration: ${esc(s.lines[0])}"></div>`,50,86,88,.04,{tap:'card',lbl:'Picture',d:0,cls:'card'});
-  return mk('scene story',`<div class="tb" data-say title="Tap to hear it read"><p class="verse">${s.lines.map(l=>`<span class="ln">${words(l)}</span>`).join('')}</p>${s.aside?`<p class="aside">${words(s.aside,' sing')}</p>`:''}</div>${stageHTML([card,...s.pieces()])}`,1+2*i);
+  return mk('scene story',`<span class="pno" aria-hidden="true">${i+1}</span><div class="tb" data-say title="Tap to hear it read"><p class="verse">${s.lines.map(l=>`<span class="ln">${words(l)}</span>`).join('')}</p>${s.aside?`<p class="aside">${words(s.aside,' sing')}</p>`:''}</div>${stageHTML([card,...s.pieces()])}`,1+2*i);
 }
 const trail=i=>`<div class="trail" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" fill="#ffe27a"/><path d="${rays(20,20,14,20,8,.2)}" fill="#ffc23d"/></svg>${SCENES.map((_,k)=>k===i?'<img src="assets/cut-unicorn.webp" alt="">':`<i class="${k<i?'done':''}"></i>`).join('')}<svg viewBox="0 0 40 40"><path d="M26 4A17 17 0 1 0 37 28 14 14 0 1 1 26 4Z" fill="#fff2a8"/></svg></div>`;
 function photoPage(i){
@@ -730,8 +749,8 @@ async function turn(dir){
   const from=pg,single=mode==='single';
   const to=single?from+dir:(from===0?1:(dir<0&&from===1?0:from+2*dir));
   if(to<0||to>lastPg())return;
-  busy=true;stopSpeech();clearTimeout(hintT);$('#next').classList.remove('hint');
-  if(RM){show(to,true);busy=false;popUp();return}
+  busy=true;bookEl.classList.add('busy');stopSpeech();clearTimeout(hintT);$('#next').classList.remove('hint');
+  if(RM){show(to,true);busy=false;bookEl.classList.remove('busy');popUp();return}
   await fold();climbStep=0;
   const leaf=document.createElement('div');
   let fF,fB,keep,ease='cubic-bezier(.45,.05,.35,1)',D=900,anims=[];
@@ -766,18 +785,19 @@ async function turn(dir){
   leaf.remove();
   pg=to;bookEl.style.transform=shiftFor(pg);bookEl.getAnimations().forEach(a=>a.cancel());
   const bA=bookEl.querySelector('.bA');bA.getAnimations().forEach(a=>a.cancel());bA.style.opacity='';
-  fit();ui();busy=false;popUp();
+  fit();ui();busy=false;bookEl.classList.remove('busy');popUp();
 }
 async function goTo(j){
   if(mode==='wide'&&j>0&&j%2===0)j--;
-  if(busy||j===pg)return;busy=true;stopSpeech();
+  if(busy||j===pg)return;busy=true;bookEl.classList.add('busy');stopSpeech();
   const a=document.querySelector('.area');
   await a.animate([{opacity:1},{opacity:0}],{duration:RM?1:220,fill:'forwards'}).finished;
   show(j);stages().forEach(st=>st.classList.remove('up'));
   await a.animate([{opacity:0},{opacity:1}],{duration:RM?1:260,fill:'forwards'}).finished;a.getAnimations().forEach(x=>x.cancel());
-  busy=false;popUp();
+  busy=false;bookEl.classList.remove('busy');popUp();
 }
 function ui(){
+  $('#curlP').hidden=pg<=0;$('#curlN').hidden=pg<=0||pg>=lastPg();
   document.body.classList.toggle('isclosed',pg===0);
   $('#prev').disabled=pg<=0;$('#next').disabled=pg>=lastPg();
   const spread=pg>0?Math.floor((pg-1)/2):-1;
@@ -856,7 +876,9 @@ function start(read){
   if(pg===0)turn(1);
 }
 $('#go1').onclick=()=>start(true);$('#go2').onclick=()=>start(false);
-$('#dots').innerHTML=[...SCENES.map((s,i)=>`Page ${i+1}`)].map((l,k)=>`<button data-k="${k}" aria-label="${l}"></button>`).join('');
+$('#dots').innerHTML=SCENES.map((s,k)=>`<button data-k="${k}" aria-label="Go to page ${k+1}">${k+1}</button>`).join('');
+$('#curlN').onclick=e=>{e.stopPropagation();ac();pg===0?start(false):turn(1)};
+$('#curlP').onclick=e=>{e.stopPropagation();turn(-1)};
 $('#dots').onclick=e=>{const b=e.target.closest('button');if(b)goTo(1+2*b.dataset.k)};
 
 /* background bubbles */
